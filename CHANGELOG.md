@@ -4,6 +4,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+### Added
+- `OneTimeTokenAuthenticator`: `behavior` option, the alias of the behavior that provides
+  `loginWithToken()`, default `OneTimeLoginLink`.
+
+### Fixed
+- `OneTimeTokenAuthenticator` calls `loginWithToken()` on the behavior directly instead of through
+  the users table, which is deprecated since CakePHP 5.3. A users table that defines
+  `loginWithToken()` itself is still called directly. When no behavior is loaded under the configured
+  alias, the first loaded behavior that defines `loginWithToken()` is used, as before.
+
 ## [13.0.0] - 2026-11-18
 ### Upgrade notes
 - Requires `cakephp/authentication` `^4.2`.
