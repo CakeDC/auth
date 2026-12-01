@@ -16,11 +16,13 @@ namespace CakeDC\Auth\Test\TestCase\Authenticator;
 use Authentication\Authenticator\Result;
 use Cake\Core\Configure;
 use Cake\Http\ServerRequest;
+use Cake\ORM\Behavior;
 use Cake\ORM\Entity;
 use Cake\ORM\Table;
 use Cake\TestSuite\TestCase;
 use CakeDC\Auth\Authenticator\OneTimeTokenAuthenticator;
 use PHPUnit\Framework\Attributes\DataProvider;
+use UnexpectedValueException;
 
 class OneTimeTokenAuthenticatorTest extends TestCase
 {
@@ -128,5 +130,103 @@ class OneTimeTokenAuthenticatorTest extends TestCase
         } else {
             $this->assertNull($result->getData());
         }
+    }
+
+    /**
+     * @return array<string, array{0: array<string, mixed>, 1: string}>
+     */
+    public static function behaviorProvider(): array
+    {
+        return [
+            'default behavior alias' => [[], 'OneTimeLoginLink'],
+            'custom behavior alias' => [['behavior' => 'MagicLink'], 'MagicLink'],
+            'behavior found under another alias' => [[], 'MagicLink'],
+        ];
+    }
+
+    /**
+     * The token is checked by the behavior, without calling behavior methods through the table
+     *
+     * @param array<string, mixed> $config authenticator config
+     * @param string $alias behavior alias
+     * @return void
+     */
+    #[DataProvider('behaviorProvider')]
+    public function testAuthenticateWithBehavior(array $config, string $alias): void
+    {
+        $table = new Table(['alias' => 'BehaviorTokenUsers', 'table' => 'users']);
+        $behavior = new class ($table) extends Behavior {
+            /**
+             * @param string $token one time token
+             * @return \Cake\ORM\Entity|null
+             */
+            public function loginWithToken(string $token): ?Entity
+            {
+                OneTimeTokenAuthenticatorTest::$receivedTokens[] = $token;
+
+                return $token === 'valid-token' ? new Entity(['id' => 2, 'username' => 'user-2']) : null;
+            }
+        };
+        $table->addBehavior('Timestamp');
+        $table->behaviors()->set($alias, $behavior);
+        $this->getTableLocator()->set('BehaviorTokenUsers', $table);
+        Configure::write('Users.table', 'BehaviorTokenUsers');
+        $authenticator = new OneTimeTokenAuthenticator(null, $config);
+
+        $deprecations = [];
+        set_error_handler(function (int $errno, string $errstr) use (&$deprecations): bool {
+            $deprecations[] = $errstr;
+
+            return true;
+        }, E_USER_DEPRECATED | E_DEPRECATED);
+        try {
+            $valid = $authenticator->authenticate(new ServerRequest(['url' => '/login?token=valid-token']));
+            $invalid = $authenticator->authenticate(new ServerRequest(['url' => '/login?token=invalid-token']));
+        } finally {
+            restore_error_handler();
+        }
+
+        $this->assertSame([], $deprecations);
+        $this->assertSame(Result::SUCCESS, $valid->getStatus());
+        $this->assertSame('user-2', $valid->getData()['username']);
+        $this->assertSame(Result::FAILURE_CREDENTIALS_MISSING, $invalid->getStatus());
+        $this->assertSame(['valid-token', 'invalid-token'], static::$receivedTokens);
+    }
+
+    /**
+     * A behavior without `loginWithToken()` is a configuration error
+     *
+     * @return void
+     */
+    public function testAuthenticateWithBehaviorWithoutMethod(): void
+    {
+        $table = new Table(['alias' => 'NoTokenUsers', 'table' => 'users']);
+        $table->behaviors()->set('OneTimeLoginLink', new class ($table) extends Behavior {
+        });
+        $this->getTableLocator()->set('NoTokenUsers', $table);
+        Configure::write('Users.table', 'NoTokenUsers');
+
+        $this->expectException(UnexpectedValueException::class);
+        $this->expectExceptionMessage('has no `loginWithToken()` method');
+        $this->Authenticator->authenticate(new ServerRequest(['url' => '/login?token=valid-token']));
+    }
+
+    /**
+     * A users table with neither `loginWithToken()` nor a behavior that defines it is a configuration error
+     *
+     * @return void
+     */
+    public function testAuthenticateWithoutBehavior(): void
+    {
+        $table = new Table(['alias' => 'PlainUsers', 'table' => 'users']);
+        $table->addBehavior('Timestamp');
+        $this->getTableLocator()->set('PlainUsers', $table);
+        Configure::write('Users.table', 'PlainUsers');
+
+        $this->expectException(UnexpectedValueException::class);
+        $this->expectExceptionMessage(
+            'Table `PlainUsers` has no `loginWithToken()` method and no `OneTimeLoginLink` behavior.',
+        );
+        $this->Authenticator->authenticate(new ServerRequest(['url' => '/login?token=valid-token']));
     }
 }
