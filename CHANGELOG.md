@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [13.1.1] - 2026-12-07
+### Fixed
+- `Owner` rule denies access when the request has no table id. It used to fail with
+  `TypeError: Owner::getTableId(): Return value must be of type string, null returned`, an HTTP 500.
+  `Owner::getTableId()` now returns `?string`; subclasses that override it may widen their return
+  type to match.
+
 ## [13.1.0] - 2026-12-07
 ### Added
 - `OneTimeTokenAuthenticator`: `behavior` option, the alias of the behavior that provides
