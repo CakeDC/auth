@@ -31,8 +31,12 @@ Check how enabled social authentication at [users plugin.](https://github.com/Ca
 - **OneTimeTokenAuthenticator**, logs in a user with a one time token (magic link), read from the
 `token` query param or the posted `token` field. A token posted as one input per character in a flat,
 zero-based list (`token[0]`, `token[1]`...) is joined; any other array shape is treated as a missing
-token. The user is found with the `loginWithToken($token)` method of
-the users table configured in `Users.table`, provided by the CakeDC/Users plugin.
+token. The user is found with `loginWithToken($token)` on the users table configured in
+`Users.table`. When the table does not define that method, it is called on the table's
+`OneTimeLoginLink` behavior, provided by the CakeDC/Users plugin. Set the `behavior` option to use
+another behavior alias. When no behavior is loaded under that alias, the first loaded behavior that
+defines `loginWithToken()` is used. The behavior is called directly because calling behavior methods
+through the table is deprecated since CakePHP 5.3.
 
 All authenticators use the identifiers of cakephp/authentication 4.x, configured per authenticator
 with the `identifier` option.
