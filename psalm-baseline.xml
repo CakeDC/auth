@@ -52,11 +52,6 @@
       <code><![CDATA[empty($bodyData)]]></code>
     </RiskyTruthyFalsyComparison>
   </file>
-  <file src="src/Authenticator/OneTimeTokenAuthenticator.php">
-    <UndefinedMagicMethod>
-      <code><![CDATA[loginWithToken]]></code>
-    </UndefinedMagicMethod>
-  </file>
   <file src="src/Authenticator/SocialAuthenticator.php">
     <RiskyTruthyFalsyComparison>
       <code><![CDATA[empty($rawData)]]></code>
