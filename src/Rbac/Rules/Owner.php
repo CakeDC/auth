@@ -73,6 +73,9 @@ class Owner extends AbstractRule
         if ($userId === null) {
             return false;
         }
+        if ($id === null) {
+            return false;
+        }
 
         try {
             if (!$table->hasField($this->getConfig('ownerForeignKey'))) {
@@ -109,10 +112,10 @@ class Owner extends AbstractRule
      * Get the table id, inspecting the request
      *
      * @param \Psr\Http\Message\ServerRequestInterface $request request
-     * @return string
+     * @return string|null
      * @throws \RuntimeException when invalid table key is used
      */
-    protected function getTableId(ServerRequestInterface $request): string
+    protected function getTableId(ServerRequestInterface $request): ?string
     {
         $tableKeyType = $this->getConfig('tableKeyType');
         switch ($tableKeyType) {

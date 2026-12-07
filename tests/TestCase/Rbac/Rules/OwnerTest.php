@@ -18,6 +18,7 @@ use Cake\ORM\TableRegistry;
 use Cake\TestSuite\TestCase;
 use CakeDC\Auth\Rbac\Rules\Owner;
 use OutOfBoundsException;
+use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
 
 /**
@@ -127,6 +128,45 @@ class OwnerTest extends TestCase
             ]);
 
         $this->assertTrue($this->Owner->allowed($user, 'user', $this->request));
+    }
+
+    /**
+     * @return array<string, array{0: string, 1: string}>
+     */
+    public static function tableKeyTypeProvider(): array
+    {
+        return [
+            'params' => [Owner::TYPE_TABLE_KEY_PARAMS, 'pass.0'],
+            'query' => [Owner::TYPE_TABLE_KEY_QUERY, 'key'],
+            'data' => [Owner::TYPE_TABLE_KEY_DATA, 'key'],
+        ];
+    }
+
+    /**
+     * A request without the table id is denied instead of failing with a TypeError
+     *
+     * @param string $tableKeyType where the table id is read from
+     * @param string $tableIdParamsKey path of the table id
+     * @return void
+     */
+    #[DataProvider('tableKeyTypeProvider')]
+    public function testNotAllowedBecauseTableIdMissing(string $tableKeyType, string $tableIdParamsKey): void
+    {
+        $this->Owner->setConfig([
+            'tableKeyType' => $tableKeyType,
+            'tableIdParamsKey' => $tableIdParamsKey,
+        ]);
+        $user = [
+            'id' => '00000000-0000-0000-0000-000000000001',
+        ];
+        $this->request = $this->request
+            ->withParam('plugin', 'CakeDC/Users')
+            ->withParam('controller', 'Posts')
+            ->withParam('pass', [])
+            ->withQueryParams([])
+            ->withParsedBody([]);
+
+        $this->assertFalse($this->Owner->allowed($user, 'user', $this->request));
     }
 
     /**
